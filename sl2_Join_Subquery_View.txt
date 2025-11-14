@@ -1,0 +1,172 @@
+-- Create Database:
+CREATE DATABASE TEBD00000;
+SHOW DATABASES;
+USE TEBD00000;
+
+-- Create Tables:
+CREATE TABLE cust_mstr (
+    cust_no INT PRIMARY KEY,
+    fname VARCHAR(30),
+    lname VARCHAR(30)
+);
+
+CREATE TABLE add_dets (
+    code_no INT PRIMARY KEY,
+    add1 VARCHAR(50),
+    add2 VARCHAR(50),
+    state VARCHAR(20),
+    city VARCHAR(20),
+    pincode VARCHAR(10),
+    cust_no INT,
+    FOREIGN KEY (cust_no) REFERENCES cust_mstr(cust_no)
+);
+
+CREATE TABLE acc_fd_cust_dets (
+    code_no INT PRIMARY KEY,
+    acc_fd_no INT,
+    cust_no INT,
+    FOREIGN KEY (cust_no) REFERENCES cust_mstr(cust_no)
+);
+
+CREATE TABLE fd_dets (
+    fd_sr_no INT PRIMARY KEY,
+    amt DECIMAL(10,2),
+    acc_fd_no INT
+);
+
+CREATE TABLE emp_mstr (
+    emp_no INT PRIMARY KEY,
+    f_name VARCHAR(20),
+    l_name VARCHAR(20),
+    m_name VARCHAR(20),
+    dept VARCHAR(20),
+    desg VARCHAR(20),
+    branch_no INT
+);
+
+CREATE TABLE branch_mstr (
+    b_no INT PRIMARY KEY,
+    name VARCHAR(20),
+    pincode VARCHAR(10)
+);
+
+CREATE TABLE cntc_dets (
+    code_no INT PRIMARY KEY,
+    cntc_type VARCHAR(20),
+    cntc_data VARCHAR(50),
+    emp_no INT,
+    FOREIGN KEY (emp_no) REFERENCES emp_mstr(emp_no)
+);
+
+CREATE TABLE borrower (
+    b_id INT PRIMARY KEY,
+    name VARCHAR(20),
+    loan_amt DECIMAL(10,2)
+);
+
+CREATE TABLE depositor (
+    d_id INT PRIMARY KEY,
+    acc_no INT
+);
+
+
+-- Add Values to Tables:
+INSERT INTO cust_mstr VALUES
+(1, 'xyz', 'pqr'),
+(2, 'ram', 'rao'),
+(3, 'sham', 'rao'),
+(4, 'Amit', 'Verma'),
+(5, 'Nina', 'Singh');
+
+INSERT INTO add_dets VALUES
+(101, 'Street1', 'Area1', 'MH', 'Mumbai', '400001', 1),
+(102, 'Street2', 'Area2', 'GJ', 'Surat', '395001', 2),
+(103, 'Street3', 'Area3', 'DL', 'Delhi', '110001', 3),
+(104, 'Street4', 'Area4', 'MH', 'Mumbai', '400001', 4),
+(105, 'Street5', 'Area5', 'GJ', 'Surat', '395001', 5);
+
+INSERT INTO acc_fd_cust_dets VALUES
+(201, 1001, 2),
+(202, 1002, 3);
+
+INSERT INTO fd_dets VALUES
+(301, 6000, 1001),
+(302, 3000, 1002);
+
+INSERT INTO branch_mstr VALUES
+(10, 'Andheri', '400001'),
+(20, 'Thane', '400602'),
+(30, 'SuratBr', '395001');
+
+INSERT INTO emp_mstr VALUES
+(1, 'Ravi', 'Patil', 'K', 'IT', 'Manager', 10),
+(2, 'Sita', 'Shah', 'M', 'HR', 'Analyst', 20);
+
+INSERT INTO cntc_dets VALUES
+(401, 'Phone', '9999999999', 1),
+(402, 'Email', 'sita@mail.com', 2);
+
+INSERT INTO borrower VALUES
+(1, 'Arun', 5000),
+(2, 'Meena', 7000);
+
+INSERT INTO depositor VALUES
+(501, 12345),
+(502, 54321);
+
+-- Q1 Retrieve the address of customer Fname='xyz' and Lname='pqr'
+SELECT a.add1, a.add2, a.state, a.city, a.pincode
+FROM cust_mstr c
+JOIN add_dets a ON c.cust_no = a.cust_no
+WHERE c.fname = 'xyz' AND c.lname = 'pqr';
+
+-- Q2 List the customer holding fixed deposit of amount more than 5000
+SELECT c.fname, c.lname, f.amt
+FROM cust_mstr c
+JOIN acc_fd_cust_dets a ON c.cust_no = a.cust_no
+JOIN fd_dets f ON a.acc_fd_no = f.acc_fd_no
+WHERE f.amt > 5000;
+
+-- Q3 List the employee details along with branch names
+SELECT e.*, b.name
+FROM emp_mstr e
+JOIN branch_mstr b ON e.branch_no = b.b_no;
+
+-- Q4 Employee details with contacts (Left & Right Join)
+
+-- Left Join:
+SELECT e.*, c.cntc_type, c.cntc_data
+FROM emp_mstr e
+LEFT JOIN cntc_dets c ON e.emp_no = c.emp_no;
+
+-- Right Join:
+SELECT e.*, c.cntc_type, c.cntc_data
+FROM emp_mstr e
+RIGHT JOIN cntc_dets c ON e.emp_no = c.emp_no;
+
+-- Q5 List the customer who do not have bank branches in their vicinity
+SELECT c.*
+FROM cust_mstr c
+JOIN add_dets a ON c.cust_no = a.cust_no
+WHERE a.pincode NOT IN (SELECT b.pincode FROM branch_mstr b);
+
+-- Q6a View on borrower table
+CREATE VIEW vw_borrower AS SELECT b_id, name FROM borrower;
+
+INSERT INTO vw_borrower VALUES (3, 'Karan');
+UPDATE vw_borrower SET name = 'MeenaUpdated' WHERE b_id = 2;
+DELETE FROM vw_borrower WHERE b_id = 1;
+
+-- Q6b View on borrower & depositor
+CREATE VIEW vw_bd AS SELECT b.name, d.acc_no FROM borrower b, depositor d;
+
+INSERT INTO depositor VALUES (503, 67890);
+UPDATE vw_bd SET name = 'Xyz' WHERE acc_no = 67890;
+DELETE FROM vw_bd WHERE acc_no = 67890;  -- This will throw ERROR 1395 (HY000)
+
+-- Q6c Updatable View on borrower
+CREATE VIEW vw_borrower_upd AS SELECT b_id, name FROM borrower WITH CHECK OPTION;
+
+INSERT INTO vw_borrower_upd VALUES (4, 'Geeta');
+UPDATE vw_borrower_upd SET name = 'Kunal' WHERE b_id = 3;
+DELETE FROM vw_borrower_upd WHERE b_id = 2;

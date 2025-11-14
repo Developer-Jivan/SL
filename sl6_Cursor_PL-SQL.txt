@@ -1,0 +1,69 @@
+-- Create database and use it
+CREATE DATABASE TEBD00000;
+USE TEBD00000;
+
+-- Drop existing table if present
+DROP TABLE IF EXISTS account;
+
+-- Create account table
+CREATE TABLE account (
+  acc_no INT PRIMARY KEY,
+  balance DECIMAL(12,2),
+  status VARCHAR(20),
+  last_transc_date DATE
+);
+
+-- Insert sample rows
+INSERT INTO account (acc_no, balance, status, last_transc_date) VALUES
+(101, 5000.00, 'Active',   '2024-09-25'),
+(102, 3000.00, 'Inactive', '2023-08-15'),
+(103, 2000.00, 'Active',   '2024-10-01'),
+(104, 15000.00,'Inactive', '2022-07-20');
+
+-- Verify initial data (optional)
+SELECT * FROM account;
+
+-- Create procedure activeAccount() using cursor + handler
+DELIMITER //
+
+CREATE PROCEDURE activeAccount()
+BEGIN
+  DECLARE v_row_count INT DEFAULT 0;
+  DECLARE v_account_id INT;
+
+  DECLARE account_cursor CURSOR FOR
+    SELECT acc_no FROM account
+    WHERE status = 'Inactive' AND last_transc_date < DATE_SUB(CURDATE(), INTERVAL 365 DAY);
+
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_account_id = NULL;
+
+  OPEN account_cursor;
+
+  read_loop: LOOP
+    FETCH account_cursor INTO v_account_id;
+    IF v_account_id IS NULL THEN
+      LEAVE read_loop;
+    END IF;
+
+    UPDATE account
+      SET status = 'Active'
+    WHERE acc_no = v_account_id;
+
+    SET v_row_count = v_row_count + 1;
+  END LOOP;
+
+  CLOSE account_cursor;
+
+  IF v_row_count > 0 THEN
+    SELECT CONCAT(v_row_count, ' accounts have been activated.') AS message;
+  ELSE
+    SELECT 'No accounts were Activated.' AS message;
+  END IF;
+END //
+
+DELIMITER ;
+
+-- Call the procedure and then display account table to verify updates
+CALL activeAccount();
+
+SELECT * FROM account;

@@ -1,0 +1,186 @@
+-- 0. Create database and use it
+CREATE DATABASE TEBD00000;
+USE TEBD00000;
+
+-- 1. Create tables
+DROP TABLE IF EXISTS stud;
+CREATE TABLE stud (
+  roll_no INT PRIMARY KEY,
+  attendance DECIMAL(5,2),
+  status CHAR(2)
+);
+
+DROP TABLE IF EXISTS attendance;
+CREATE TABLE attendance (
+  roll INT,
+  attend DECIMAL(5,2),
+  status CHAR(2)
+);
+
+-- Account table for withdrawal example
+DROP TABLE IF EXISTS account_master;
+CREATE TABLE account_master (
+  acc_no INT PRIMARY KEY,
+  balance DECIMAL(15,2)
+) ENGINE=InnoDB;
+
+-- Borrower & Fine tables for library return example
+DROP TABLE IF EXISTS Borrower;
+CREATE TABLE Borrower (
+  Roll_no INT,
+  Name VARCHAR(200),
+  Name_of_Book VARCHAR(400),
+  Date_of_Issue DATE,
+  Status CHAR(1)   -- 'I' = issued, 'R' = returned
+);
+
+DROP TABLE IF EXISTS Fine;
+CREATE TABLE Fine (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  Roll_no INT,
+  FineDate DATETIME,
+  Amt DECIMAL(12,2)
+);
+
+-- 2. Insert sample data
+INSERT INTO stud (roll_no, attendance, status) VALUES
+(1, 80.00, NULL),
+(2, 45.00, NULL),
+(3, 93.00, NULL);
+
+INSERT INTO stud (roll_no, attendance, status) VALUES
+(4, 70.00, NULL),
+(5, 85.00, NULL);
+
+INSERT INTO account_master (acc_no, balance) VALUES
+(1001, 5000.00),
+(1002, 12000.00);
+
+INSERT INTO Borrower (Roll_no, Name, Name_of_Book, Date_of_Issue, Status) VALUES
+(1, 'Alice', 'DBMS Concepts', DATE_SUB(CURDATE(), INTERVAL 40 DAY), 'I'),
+(2, 'Bob',   'Learning SQL',  DATE_SUB(CURDATE(), INTERVAL 20 DAY), 'I'),
+(3, 'Carol', 'Intro to Java', DATE_SUB(CURDATE(), INTERVAL 10 DAY), 'I');
+
+-- 3. Procedure: check_term(roll) -> updates stud.status to 'D' if attendance<75 else 'ND'
+DELIMITER $$
+CREATE PROCEDURE check_term(IN in_roll INT)
+BEGIN
+  DECLARE v_att DECIMAL(5,2);
+  DECLARE v_exists INT DEFAULT 0;
+  SELECT COUNT(*) INTO v_exists FROM stud WHERE roll_no = in_roll;
+  IF v_exists = 0 THEN
+    SELECT CONCAT('Student not found for roll_no = ', in_roll) AS message;
+    LEAVE check_term;
+  END IF;
+
+  SELECT attendance INTO v_att FROM stud WHERE roll_no = in_roll LIMIT 1;
+  IF v_att < 75 THEN
+    UPDATE stud SET status = 'D' WHERE roll_no = in_roll;
+    SELECT CONCAT('Term not granted for roll_no = ', in_roll) AS result;
+  ELSE
+    UPDATE stud SET status = 'ND' WHERE roll_no = in_roll;
+    SELECT CONCAT('Term granted for roll_no = ', in_roll) AS result;
+  END IF;
+END $$
+DELIMITER ;
+
+-- 4. Procedure: withdraw_amount(acc_no, amt) with user-signal on insufficient funds
+DELIMITER $$
+DROP PROCEDURE IF EXISTS withdraw_amount $$
+CREATE PROCEDURE withdraw_amount(IN in_acc INT, IN in_amt DECIMAL(15,2))
+BEGIN
+  DECLARE v_balance DECIMAL(15,2);
+  DECLARE v_exists INT DEFAULT 0;
+
+  -- Check account exists
+  SELECT COUNT(*) INTO v_exists FROM account_master WHERE acc_no = in_acc;
+  IF v_exists = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('Account not found: ', in_acc);
+  END IF;
+
+  -- Use FOR UPDATE pattern to simulate transactional update (works if using InnoDB)
+  START TRANSACTION;
+    SELECT balance INTO v_balance FROM account_master WHERE acc_no = in_acc FOR UPDATE;
+    IF in_amt > v_balance THEN
+      ROLLBACK;
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('Insufficient funds. Current balance=', v_balance);
+    ELSE
+      UPDATE account_master SET balance = balance - in_amt WHERE acc_no = in_acc;
+      COMMIT;
+      SELECT CONCAT('Withdrawal successful. New balance = ', FORMAT((v_balance - in_amt),2)) AS message;
+    END IF;
+END $$
+DELIMITER ;
+
+-- 5. Procedure: return_book(roll_no, book_name) -> calculates fine and records in Fine table; updates Borrower.Status to 'R'
+DELIMITER $$
+DROP PROCEDURE IF EXISTS return_book $$
+CREATE PROCEDURE return_book(IN in_roll INT, IN in_book VARCHAR(400))
+BEGIN
+  DECLARE v_issue_date DATE;
+  DECLARE v_status CHAR(1);
+  DECLARE v_days INT;
+  DECLARE v_fine DECIMAL(12,2) DEFAULT 0;
+  DECLARE v_found INT DEFAULT 0;
+
+  SELECT COUNT(*) INTO v_found FROM Borrower
+    WHERE Roll_no = in_roll AND Name_of_Book = in_book AND Status = 'I';
+
+  IF v_found = 0 THEN
+    SELECT CONCAT('No active issue found for Roll_no=', in_roll, ' and Book="', in_book, '"') AS message;
+    LEAVE return_book;
+  END IF;
+
+  SELECT Date_of_Issue, Status INTO v_issue_date, v_status
+    FROM Borrower
+   WHERE Roll_no = in_roll AND Name_of_Book = in_book AND Status = 'I'
+   LIMIT 1;
+
+  SET v_days = DATEDIFF(CURDATE(), v_issue_date);
+
+  IF v_days BETWEEN 15 AND 30 THEN
+    SET v_fine = 5 * v_days;
+  ELSEIF v_days > 30 THEN
+    SET v_fine = 50 * v_days;
+  ELSE
+    SET v_fine = 5 * v_days;
+  END IF;
+
+  -- Update borrower status to Returned
+  UPDATE Borrower
+    SET Status = 'R'
+  WHERE Roll_no = in_roll AND Name_of_Book = in_book AND Status = 'I';
+
+  -- Insert fine if any (fine may be 0)
+  IF v_fine > 0 THEN
+    INSERT INTO Fine (Roll_no, FineDate, Amt) VALUES (in_roll, NOW(), v_fine);
+  END IF;
+
+  SELECT CONCAT('Book returned. Days=', v_days, ', Fine=', FORMAT(v_fine,2)) AS result;
+END $$
+DELIMITER ;
+
+-- 6. Example usage
+-- 6.1 Check term for all sample students
+CALL check_term(1);
+CALL check_term(2);
+CALL check_term(3);
+CALL check_term(4);
+CALL check_term(5);
+
+-- 6.2 Withdrawal examples:
+-- Successful
+CALL withdraw_amount(1002, 2000.00);
+-- Insufficient funds (will raise SIGNAL)
+-- CALL withdraw_amount(1001, 6000.00);
+
+-- 6.3 Return book examples:
+CALL return_book(1, 'DBMS Concepts');   -- book issued 40 days ago -> large fine
+CALL return_book(2, 'Learning SQL');    -- book issued 20 days ago -> moderate fine
+CALL return_book(3, 'Intro to Java');   -- book issued 10 days ago -> small/no fine
+
+-- 7. Display results to verify updates
+SELECT * FROM stud;
+SELECT * FROM account_master;
+SELECT * FROM Borrower;
+SELECT * FROM Fine;

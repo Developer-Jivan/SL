@@ -1,0 +1,90 @@
+-- use database
+use DYPIEMR;
+
+-- Insert teachers
+db.Teachers.insertMany([
+  { Tname: "Vibhavari Jawale", dno: "C001", dname: "Computer", experience: 12, salary: 65000, date_of_joining: new Date("2013-08-01") },
+  { Tname: "Jayashree Dhere", dno: "C002", dname: "Computer", experience: 8,  salary: 45000, date_of_joining: new Date("2017-06-15") },
+  { Tname: "Ashwini Dhumal",  dno: "I001", dname: "IT",       experience: 5,  salary: 35000, date_of_joining: new Date("2020-01-20") },
+  { Tname: "Deepali Hajare",  dno: "E001", dname: "E&TC",     experience: 15, salary: 75000, date_of_joining: new Date("2010-11-05") },
+  { Tname: "Mital Kadu",     dno: "M001", dname: "Mechanical",experience: 2,  salary: 20000, date_of_joining: new Date("2023-03-10") },
+  { Tname: "Sunita Pawar",   dno: "C003", dname: "Computer",  experience: 1,  salary: 8000,  date_of_joining: new Date("2024-05-25") },
+  { Tname: "Pratik Deshmukh",dno: "I002", dname: "IT",        experience: 6,  salary: 48000, date_of_joining: new Date("2019-07-01") }
+]);
+
+-- Insert students
+db.Students.insertMany([
+  { Sname: "Nishant Tanwar",    roll_no: 1, class: "TE Computer" },
+  { Sname: "Ed Sheeran",  roll_no: 2, class: "BE IT" },
+  { Sname: "Dua Lipa",    roll_no: 3, class: "SE E&TC" },
+  { Sname: "Brad Pit", roll_no: 4, class: "TE Computer" },
+  { Sname: "Samay Raina",   roll_no: 5, class: "BE Mechanical" }
+]);
+
+-- View all teachers
+db.Teachers.find()
+
+-- Find all teachers of Computer department
+db.Teachers.find({ dname: "Computer" })
+
+-- Find all teachers of Computer, IT and E&TC
+db.Teachers.find({ dname: { $in: ["Computer", "IT", "E&TC"] } })
+
+-- Find all teachers of Computer, IT and E&TC having salary >= 10000
+db.Teachers.find({
+  $and: [
+    { dname: { $in: ["Computer", "IT", "E&TC"] } },
+    { salary: { $gte: 10000 } }
+  ]
+})
+
+-- Find student information having roll_no = 2 or Sname = "xyz"
+db.Students.find({
+  $or: [
+    { roll_no: 2 },
+    { Sname: "xyz" }
+  ]
+})
+
+-- Update the experience of teacher 'Praveen' to 10 years (upsert if not exists)
+db.Teachers.updateOne(
+  { Tname: "Praveen" },
+  { $set: { experience: 10, dname: "Unknown", salary: 30000, date_of_joining: new Date() } },
+  { upsert: true }
+)
+
+-- Update department of all teachers working in IT to COMP
+db.Teachers.updateMany(
+  { dname: "IT" },
+  { $set: { dname: "COMP" } }
+)
+
+-- Find teachers name and their experience (projection)
+db.Teachers.find({}, { Tname: 1, experience: 1, _id: 0 })
+
+-- Using save()/insertOne: insert one document into Department collection
+db.Department.insertOne({ dept_name: "Administration", dept_head: "Principal", location: "Main Building" })
+
+-- Using replaceOne with upsert example for Department
+db.Department.replaceOne(
+  { dept_name: "Administration" }, 
+  { dept_name: "Administration", dept_head: "Principal", location: "Main Building" },
+  { upsert: true }
+)
+
+--  Using Save() method change the dept of teacher praveen to IT.
+var praveenDoc = db.Teachers.findOne({ Tname: "Praveen" });
+if (praveenDoc) {
+  db.Teachers.updateOne(
+    { _id: praveenDoc._id },
+    { $set: { dname: "IT" } }
+  );
+} else {
+  print("Teacher Praveen not found. Cannot perform update.");
+}
+
+-- Delete all documents from Teachers having IT dept
+db.Teachers.deleteMany({ dname: "IT" })
+
+-- Display with pretty() method, first 3 documents in Teachers collection in ascending order by Tname (pretty)
+db.Teachers.find().sort({ Tname: 1 }).limit(3).pretty()

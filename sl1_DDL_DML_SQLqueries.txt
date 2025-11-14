@@ -1,0 +1,216 @@
+-- Create Database with your roll_no:
+CREATE DATABASE TEBD00000;
+SHOW DATABASES;
+USE TEBD00000;
+
+-- Create tables with appropriate constraints:
+--     Account(Acc_no, branch_name,balance)
+--     Branch(branch_name,branch_city,assets)
+--     Customer(cust_name,cust_street,cust_city)
+--     Depositor(cust_name,acc_no)
+--     Loan(loan_no,branch_name,amount)
+--     Borrower(cust_name,loan_no)
+
+CREATE TABLE Branch(
+    branch_name VARCHAR(50) PRIMARY KEY,
+    branch_city VARCHAR(50),
+    assets DECIMAL(15,2) NOT NULL CHECK (assets >= 0)
+);
+
+CREATE TABLE Account(
+    acc_no INT PRIMARY KEY,
+    branch_name VARCHAR(50) NOT NULL,
+    balance DECIMAL(15,2) NOT NULL CHECK (balance >=0 ),
+    FOREIGN KEY(branch_name) REFERENCES Branch(branch_name)
+);
+
+CREATE TABLE Customer(
+    cust_name VARCHAR(50) PRIMARY KEY,
+    cust_street VARCHAR(50) NOT NULL,
+    cust_city VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE Depositor(
+    cust_name VARCHAR(50),
+    acc_no INT,
+    PRIMARY KEY(cust_name, acc_no),
+    FOREIGN KEY(cust_name) REFERENCES Customer(cust_name),
+    FOREIGN KEY(acc_no) REFERENCES Account(acc_no)
+);
+
+CREATE TABLE Loan(
+    loan_no INT PRIMARY KEY,
+    branch_name VARCHAR(50) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL CHECK (amount > 0),
+    FOREIGN KEY(branch_name) REFERENCES Branch(branch_name)
+);
+
+CREATE TABLE Borrower(
+    cust_name VARCHAR(50),
+    loan_no INT,
+    PRIMARY KEY(cust_name, loan_no),
+    FOREIGN KEY(cust_name) REFERENCES Customer(cust_name),
+    FOREIGN KEY(loan_no) REFERENCES Loan(loan_no)
+);
+
+-- Show all tables:
+SHOW  TABLES;
+
+-- Inserting suitable values in tables:
+INSERT INTO Branch (branch_name, branch_city, assets) VALUES
+('Mumbai_Main', 'Mumbai', 500000.00),
+('Delhi_Central', 'Delhi', 300000.00),
+('Pune_West', 'Pune', 200000.00),
+('Akurdi', 'Pune', 150000.00),
+('Nigdi', 'Pune', 100000.00);
+
+INSERT INTO Customer (cust_name, cust_street, cust_city) VALUES
+('Nishant', 'MG Road', 'Mumbai'),
+('Tanay', 'Connaught Place', 'Delhi'),
+('Amar', 'FC Road', 'Pune'),
+('Amol', 'Marine Drive', 'Mumbai'),
+('Surekha', 'Koregaon Park', 'Pune'),
+('Karan', 'Akurdi Road', 'Pune'),
+('Priya', 'Nigdi Chowk', 'Pune'),
+('Manish', 'Bandra West', 'Mumbai'),
+('Neha', 'Shivaji Nagar', 'Pune');
+
+INSERT INTO Account (acc_no, branch_name, balance) VALUES
+(101, 'Mumbai_Main', 10000.00),
+(102, 'Delhi_Central', 15000.00),
+(103, 'Pune_West', 8000.00),
+(104, 'Mumbai_Main', 20000.00),
+(105, 'Pune_West', 5000.00),
+(106, 'Akurdi', 14000.00),
+(107, 'Akurdi', 16000.00),
+(108, 'Nigdi', 7000.00);
+
+INSERT INTO Depositor (cust_name, acc_no) VALUES
+('Nishant', 101),
+('Tanay', 102),
+('Amar', 103),
+('Amol', 104),
+('Surekha', 105),
+('Karan', 106),
+('Manish', 107),
+('Priya', 108);
+
+INSERT INTO Loan (loan_no, branch_name, amount) VALUES
+(201, 'Mumbai_Main', 50000.00),
+(202, 'Delhi_Central', 30000.00),
+(203, 'Pune_West', 25000.00),
+(204, 'Akurdi', 1300.00),
+(205, 'Akurdi', 1500.00),
+(206, 'Akurdi', 12500.00),
+(207, 'Akurdi', 13500.00),
+(208, 'Nigdi', 18000.00);
+
+INSERT INTO Borrower (cust_name, loan_no) VALUES
+('Nishant', 201),
+('Tanay', 202),
+('Surekha', 203),
+('Priya', 204),
+('Manish', 205),
+('Karan', 206),
+('Amol', 207),
+('Amar', 208);
+
+-- Q1. Find the names of all branches in Loan relation.
+SELECT DISTINCT branch_name FROM Loan;
+
+-- Q2. Find all Loan numbers for loans made at Akurdi Branch with Loan amount > 12000.
+SELECT loan_no FROM Loan 
+WHERE branch_name='Akurdi' AND amount>12000;
+
+-- Q3. Find all customers who have a Loan from bank. Find their names, loan_no and Loan amount.
+SELECT customer.cust_name, Borrower.loan_no, Loan.amount 
+FROM customer, Borrower, Loan 
+WHERE Borrower.cust_name = customer.cust_name 
+AND Borrower.loan_no = Loan.loan_no;
+
+-- Q4. List all customers in alphabetical order who have Loan from Akurdi Branch.
+SELECT DISTINCT customer.cust_name 
+FROM customer, Borrower, Loan 
+WHERE customer.cust_name = Borrower.cust_name 
+AND Borrower.loan_no = Loan.loan_no 
+AND Loan.branch_name = 'Akurdi' 
+ORDER BY customer.cust_name ASC;
+
+-- Q5. Find all customers who have an Account or Loan or both at bank.
+SELECT DISTINCT cust_name AS AllCustomers
+FROM ( 
+    SELECT cust_name FROM Depositor
+    UNION
+    SELECT cust_name FROM Borrower
+ );
+
+-- Q6. Find all customers who have both Account and Loan at bank.
+SELECT DISTINCT Depositor.cust_name 
+FROM Depositor, Borrower 
+WHERE Depositor.cust_name = Borrower.cust_name;
+
+-- Q7. Find all customers who have Account but no Loan at the bank.
+SELECT DISTINCT Depositor.cust_name 
+FROM Depositor 
+WHERE Depositor.cust_name NOT IN (SELECT cust_name FROM Borrower);
+
+-- Q8. Find average Account balance at Akurdi Branch.
+SELECT AVG(balance) AS avg_balance 
+FROM Account 
+WHERE branch_name = 'Akurdi';
+
+-- Q9. Find the average Account balance at each Branch.
+SELECT branch_name, AVG(balance) AS avg_balance 
+FROM Account 
+GROUP BY branch_name;
+
+-- Q10. Find no. of depositors at each Branch.
+SELECT branch_name, COUNT(DISTINCT Depositor.cust_name) AS no_of_depositors 
+FROM Account, Depositor 
+WHERE Depositor.acc_no = Account.acc_no 
+GROUP BY branch_name;
+
+-- Q11. Find the branches where average Account balance > 12000.
+SELECT branch_name 
+FROM Account 
+GROUP BY branch_name 
+HAVING AVG(balance) > 12000;
+
+-- Q12. Find number of tuples in customer relation.
+SELECT COUNT(*) AS no_of_tuples FROM customer;
+
+-- Q13. Calculate total Loan amount given by bank.
+SELECT SUM(amount) AS total_loan_amount FROM Loan;
+
+-- Q14. Delete all loans with Loan amount between 1300 and 1500.
+DELETE FROM Loan WHERE amount BETWEEN 1300 AND 1500;
+
+-- Q15. Delete all tuples at every Branch located in Nigdi.
+DELETE FROM Borrower 
+WHERE loan_no IN (SELECT loan_no FROM Loan WHERE branch_name IN 
+(SELECT branch_name FROM Branch WHERE branch_city='Nigdi'));
+
+DELETE FROM Depositor 
+WHERE acc_no IN (SELECT acc_no FROM Account WHERE branch_name IN 
+(SELECT branch_name FROM Branch WHERE branch_city='Nigdi'));
+
+DELETE FROM Loan 
+WHERE branch_name IN (SELECT branch_name FROM Branch WHERE branch_city='Nigdi');
+
+DELETE FROM Account 
+WHERE branch_name IN (SELECT branch_name FROM Branch WHERE branch_city='Nigdi');
+
+DELETE FROM Branch WHERE branch_city='Nigdi';
+
+-- Q16. Create synonym for customer table as cust.
+CREATE VIEW cust AS SELECT * FROM customer;
+
+-- Q17. Create sequence roll_seq and use in student table for roll_no column.
+CREATE TABLE student(
+    roll_no INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50)
+);
+
+-- Equivalent of sequence in MySQL is AUTO_INCREMENT
+-- Insert example:
+INSERT INTO student(name) VALUES ('Nishant');

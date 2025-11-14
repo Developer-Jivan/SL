@@ -1,0 +1,17 @@
+-- Create database
+CREATE DATABASE college_db;
+
+-- Use the created database
+USE college_db;
+
+-- Create table 'students'
+CREATE TABLE students (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100),
+    major VARCHAR(100)
+);
+
+-- Describe table structure
+DESCRIBE students;
+
+-- Finally run the file sl7_db_operations.py using 'python3 sl7_db_operations.py'.

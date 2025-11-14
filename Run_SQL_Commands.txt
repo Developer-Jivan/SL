@@ -1,0 +1,8 @@
+# To run My SQL:
+mysql -u root -p
+
+# To run MongoDB:
+mongosh
+
+# To run python files:
+python3 filename.py
